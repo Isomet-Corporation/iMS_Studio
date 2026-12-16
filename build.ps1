@@ -27,12 +27,36 @@ Write-Host "Please ensure all Nuget packages are restored from the Visual Studio
 $solutionPath = ".\iMS_Studio.sln"
 $configuration = "Release"
 
+# The VS Code C# Dev Kit injects its design-time targets into integrated terminals via
+# these environment variables. Its task DLL targets .NET 10 and cannot load in .NET Framework
+# MSBuild (error MSB4062), so hide them from this build and restore them afterwards.
+$devKitVars = @(
+    'CustomAfterMicrosoftCommonTargets',
+    'CustomAfterMicrosoftCommonCrossTargetingTargets',
+    'CSDEVKIT_PROJECTDATA_TASKS_ASSEMBLY',
+    'EnableProjectDataOnBuild',
+    'EnableProjectDataInProjectFolder'
+)
+$savedVars = @{}
+foreach ($v in $devKitVars) {
+    $savedVars[$v] = [Environment]::GetEnvironmentVariable($v, 'Process')
+    [Environment]::SetEnvironmentVariable($v, $null, 'Process')
+}
+
 Write-Host "Building solution..."
-& $msbuildExe $solutionPath `
-    /t:Clean,Build `
-    /p:Configuration=$configuration `
-    /p:Platform="Any CPU" `
-    /v:m
+try {
+    & $msbuildExe $solutionPath `
+        /t:Clean,Build `
+        /p:Configuration=$configuration `
+        /p:Platform="Any CPU" `
+        /nodeReuse:false `
+        /v:m
+}
+finally {
+    foreach ($v in $devKitVars) {
+        [Environment]::SetEnvironmentVariable($v, $savedVars[$v], 'Process')
+    }
+}
 
 if ($LASTEXITCODE -ne 0) {
     Write-Error "Build failed."
