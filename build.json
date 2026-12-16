@@ -8,7 +8,7 @@
     {
       "Name": "Restore",
       "Script": "dotnet.exe",
-      "Args": ["restore"]
+      "Args": ["restore", "iMS_Studio.sln"]
     },
     {
       "Name": "Release AnyCPU",
